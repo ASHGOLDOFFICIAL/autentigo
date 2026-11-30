@@ -156,7 +156,7 @@ lazy val api = (project in file("api"))
 
 val angusMailVersion = "2.0.4"
 val argon2Version = "2.12"
-val bouncycastleVersion = "1.79"
+val bouncycastleVersion = "1.83"
 val catsEffectTestingVersion = "1.6.0"
 val catsEffectVersion = "3.6.3"
 val catsVersion = "2.13.0"
