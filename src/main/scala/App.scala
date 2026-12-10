@@ -30,6 +30,7 @@ import pureconfig.ConfigSource
 import sttp.apispec.openapi.Server
 import sttp.apispec.openapi.circe.yaml.RichOpenAPI
 import sttp.tapir.docs.openapi.OpenAPIDocsInterpreter
+import sttp.tapir.docs.openapi.OpenAPIDocsOptions
 import sttp.tapir.server.ServerEndpoint
 import sttp.tapir.server.http4s.Http4sServerInterpreter
 import sttp.tapir.swagger.SwaggerUI
@@ -118,7 +119,9 @@ object App extends IOApp.Simple:
       endpoints: List[ServerEndpoint[Any, F]],
       config: Config,
   ) = Http4sServerInterpreter[F]().toRoutes {
-    val openApiYaml = OpenAPIDocsInterpreter()
+    val openApiYaml = OpenAPIDocsInterpreter(
+      OpenAPIDocsOptions.default.copy(markOptionsAsNullable = true),
+    )
       .toOpenAPI(
         endpoints.map(_.endpoint),
         title = config.app.name,

@@ -17,7 +17,7 @@ private[session] object CirceCodecs:
   private val basicAuthenticationName =
     classOf[CreateSessionRequest.BasicAuthentication].getSimpleName
 
-  private given Configuration = baseConfig.copy(
+  private[session] given configuration: Configuration = baseConfig.copy(
     transformConstructorNames = {
       case `basicAuthenticationName` => "basic"
       case other                     => other
