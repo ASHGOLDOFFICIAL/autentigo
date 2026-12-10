@@ -20,4 +20,4 @@ provision_database() {
 	EOSQL
 }
 
-provision_database "$POSTGRES_USER" "$POSTGRES_PASSWORD" "$POSTGRES_DB"
+provision_database "$AUTENTIGO_POSTGRES_USER" "$AUTENTIGO_POSTGRES_PASSWORD" "$AUTENTIGO_POSTGRES_DB"
