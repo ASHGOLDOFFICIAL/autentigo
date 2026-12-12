@@ -23,14 +23,16 @@ import org.aulune.commons.errors.ErrorAssertions.assertErrorStatus
 import org.aulune.commons.errors.ErrorAssertions.assertInternalError
 import org.scalamock.scalatest.AsyncMockFactory
 import org.scalatest.Assertion
-import org.scalatest.freespec.AsyncFreeSpec
+import org.scalatest.GivenWhenThen
+import org.scalatest.flatspec.AsyncFlatSpec
 import org.scalatest.matchers.should.Matchers
 import tofu.logging.Logging
 
 
 /** Tests for [[SessionServiceImpl]]. */
 final class SessionServiceImplTest
-    extends AsyncFreeSpec
+    extends AsyncFlatSpec
+    with GivenWhenThen
     with AsyncIOSpec
     with Matchers
     with AsyncMockFactory:
@@ -101,100 +103,136 @@ final class SessionServiceImplTest
   private def mockGet(returning: IO[Option[User]]) =
     mockRepo.get.expects(userId).returning(returning)
 
-  "createSession method with basic authentication " - {
-    "should " - {
-      "return tokens for user if everything is OK" in stand { service =>
-        val _ = mockAuthenticate(user.some.pure)
-        val _ = mockGenerateAccessToken(accessToken.pure)
-        val _ = mockGenerateIdToken(idToken.pure)
-        val _ = mockGenerateRefreshToken(refreshToken.pure)
-        for result <- service.createSession(basicRequest)
-        yield result shouldBe session.asRight
-      }
+  behavior of "createSession"
 
-      "return InvalidCredentials if couldn't authenticate" in stand { service =>
-        val _ = mockAuthenticate(None.pure)
-        val result = service.createSession(basicRequest)
-        assertDomainError(result)(SessionServiceError.InvalidCredentials)
-      }
-
-      "handle exceptions from authenticate gracefully" in stand { service =>
-        val _ = mockAuthenticate(IO.raiseError(new Throwable()))
-        val result = service.createSession(basicRequest)
-        assertInternalError(result)
-      }
-
-      "handle exceptions from generateAccessToken gracefully" in stand {
-        service =>
-          val _ = mockAuthenticate(user.some.pure)
-          val _ = mockGenerateAccessToken(IO.raiseError(new Throwable()))
-          val result = service.createSession(basicRequest)
-          assertInternalError(result)
-      }
-
-      "handle exceptions from generateIdToken gracefully" in stand { service =>
-        val _ = mockAuthenticate(user.some.pure)
-        val _ = mockGenerateAccessToken(accessToken.pure)
-        val _ = mockGenerateIdToken(IO.raiseError(new Throwable()))
-        val result = service.createSession(basicRequest)
-        assertInternalError(result)
-      }
-
-      "handle exceptions from generateRefreshToken gracefully" in stand {
-        service =>
-          val _ = mockAuthenticate(user.some.pure)
-          val _ = mockGenerateAccessToken(accessToken.pure)
-          val _ = mockGenerateIdToken(idToken.pure)
-          val _ = mockGenerateRefreshToken(IO.raiseError(new Throwable()))
-          val result = service.createSession(basicRequest)
-          assertInternalError(result)
-      }
-    }
+  it should "return tokens for user if everything is OK" in stand { service =>
+    for
+      _ = Given("valid credentials for an existing user")
+      _ = mockAuthenticate(user.some.pure)
+      _ = mockGenerateAccessToken(accessToken.pure)
+      _ = mockGenerateIdToken(idToken.pure)
+      _ = mockGenerateRefreshToken(refreshToken.pure)
+      _ = When("the client signs in")
+      result <- service.createSession(basicRequest)
+    yield
+      Then("return tokens")
+      result shouldBe session.asRight
   }
 
-  "refreshSession method " - {
-    "should " - {
-      "return new tokens if everything is OK" in stand { service =>
-        val _ = mockDecodeRefreshToken(userId.some.pure)
-        val _ = mockGet(user.some.pure)
-        val _ = mockGenerateAccessToken(accessToken.pure)
-        val _ = mockGenerateIdToken(idToken.pure)
-        val _ = mockGenerateRefreshToken(newRefreshToken.pure)
-        for result <- service.refreshSession(refreshToken)
-        yield result shouldBe session
-          .copy(refreshToken = newRefreshToken)
-          .asRight
-      }
+  it should "return InvalidCredentials if couldn't authenticate" in stand {
+    service =>
+      Given("couldn't authenticate")
+      val _ = mockAuthenticate(None.pure)
+      When("the client signs in")
+      val result = service.createSession(basicRequest)
+      Then("return InvalidCredentials")
+      assertDomainError(result)(SessionServiceError.InvalidCredentials)
+  }
 
-      "result in Unauthenticated if token cannot be decoded" in stand {
-        service =>
-          val _ = mockDecodeRefreshToken(None.pure)
-          val result = service.refreshSession(refreshToken)
-          assertErrorStatus(result)(ErrorStatus.Unauthenticated)
-      }
+  it should "handle exceptions from authenticate gracefully" in stand {
+    service =>
+      Given("authenticate fails")
+      val _ = mockAuthenticate(IO.raiseError(new Throwable()))
+      When("the client signs in")
+      val result = service.createSession(basicRequest)
+      Then("return an internal error")
+      assertInternalError(result)
+  }
 
-      "result in Unauthenticated if token owner cannot be found" in stand {
-        service =>
-          val _ = mockDecodeRefreshToken(userId.some.pure)
-          val _ = mockGet(None.pure)
-          val result = service.refreshSession(refreshToken)
-          assertErrorStatus(result)(ErrorStatus.Unauthenticated)
-      }
+  it should "handle exceptions from generateAccessToken gracefully" in stand {
+    service =>
+      Given("generateAccessToken fails")
+      val _ = mockAuthenticate(user.some.pure)
+      val _ = mockGenerateAccessToken(IO.raiseError(new Throwable()))
+      When("the client signs in")
+      val result = service.createSession(basicRequest)
+      Then("return an internal error")
+      assertInternalError(result)
+  }
 
-      "handle exceptions from decodeRefreshToken gracefully" in stand {
-        service =>
-          val _ = mockDecodeRefreshToken(IO.raiseError(new Throwable()))
-          val result = service.refreshSession(refreshToken)
-          assertInternalError(result)
-      }
+  it should "handle exceptions from generateIdToken gracefully" in stand {
+    service =>
+      Given("generateIdToken fails")
+      val _ = mockAuthenticate(user.some.pure)
+      val _ = mockGenerateAccessToken(accessToken.pure)
+      val _ = mockGenerateIdToken(IO.raiseError(new Throwable()))
+      When("the client signs in")
+      val result = service.createSession(basicRequest)
+      Then("return an internal error")
+      assertInternalError(result)
+  }
 
-      "handle exceptions from repo.get gracefully" in stand { service =>
-        val _ = mockDecodeRefreshToken(userId.some.pure)
-        val _ = mockGet(IO.raiseError(new Throwable()))
-        val result = service.refreshSession(refreshToken)
-        assertInternalError(result)
-      }
-    }
+  it should "handle exceptions from generateRefreshToken gracefully" in stand {
+    service =>
+      Given("generateRefreshToken fails")
+      val _ = mockAuthenticate(user.some.pure)
+      val _ = mockGenerateAccessToken(accessToken.pure)
+      val _ = mockGenerateIdToken(idToken.pure)
+      val _ = mockGenerateRefreshToken(IO.raiseError(new Throwable()))
+      When("the client signs in")
+      val result = service.createSession(basicRequest)
+      Then("return an internal error")
+      assertInternalError(result)
+  }
+
+  behavior of "refreshSession"
+
+  it should "return new tokens if everything is OK" in stand { service =>
+    for
+      _ = Given("a valid refresh token for an existing user")
+      _ = mockDecodeRefreshToken(userId.some.pure)
+      _ = mockGet(user.some.pure)
+      _ = mockGenerateAccessToken(accessToken.pure)
+      _ = mockGenerateIdToken(idToken.pure)
+      _ = mockGenerateRefreshToken(newRefreshToken.pure)
+      _ = When("the client refreshes the session")
+      result <- service.refreshSession(refreshToken)
+    yield
+      Then("return new tokens")
+      result shouldBe session
+        .copy(refreshToken = newRefreshToken)
+        .asRight
+  }
+
+  it should "result in Unauthenticated if token cannot be decoded" in stand {
+    service =>
+      Given("token cannot be decoded")
+      val _ = mockDecodeRefreshToken(None.pure)
+      When("the client refreshes the session")
+      val result = service.refreshSession(refreshToken)
+      Then("result in Unauthenticated")
+      assertErrorStatus(result)(ErrorStatus.Unauthenticated)
+  }
+
+  it should "result in Unauthenticated if token owner cannot be found" in stand {
+    service =>
+      Given("token owner cannot be found")
+      val _ = mockDecodeRefreshToken(userId.some.pure)
+      val _ = mockGet(None.pure)
+      When("the client refreshes the session")
+      val result = service.refreshSession(refreshToken)
+      Then("result in Unauthenticated")
+      assertErrorStatus(result)(ErrorStatus.Unauthenticated)
+  }
+
+  it should "handle exceptions from decodeRefreshToken gracefully" in stand {
+    service =>
+      Given("decodeRefreshToken fails")
+      val _ = mockDecodeRefreshToken(IO.raiseError(new Throwable()))
+      When("the client refreshes the session")
+      val result = service.refreshSession(refreshToken)
+      Then("return an internal error")
+      assertInternalError(result)
+  }
+
+  it should "handle exceptions from repo.get gracefully" in stand { service =>
+    Given("repo.get fails")
+    val _ = mockDecodeRefreshToken(userId.some.pure)
+    val _ = mockGet(IO.raiseError(new Throwable()))
+    When("the client refreshes the session")
+    val result = service.refreshSession(refreshToken)
+    Then("return an internal error")
+    assertInternalError(result)
   }
 
 end SessionServiceImplTest

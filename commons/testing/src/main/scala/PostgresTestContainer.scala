@@ -10,14 +10,14 @@ import doobie.hikari.HikariTransactor
 import doobie.util.transactor.Transactor
 import org.aulune.authentigo.migrations.Migrations
 import org.scalatest.Assertion
-import org.scalatest.freespec.AsyncFreeSpec
+import org.scalatest.flatspec.AsyncFlatSpec
 import org.testcontainers.utility.DockerImageName
 
 
 /** Provides a real, disposable PostgreSQL instance for tests via
  *  Testcontainers.
  */
-trait PostgresTestContainer extends AsyncFreeSpec with TestContainerForEach:
+trait PostgresTestContainer extends AsyncFlatSpec with TestContainerForEach:
   override val containerDef: PostgreSQLContainer.Def = PostgreSQLContainer.Def(
     dockerImageName = DockerImageName.parse("postgres:17-alpine"),
   )

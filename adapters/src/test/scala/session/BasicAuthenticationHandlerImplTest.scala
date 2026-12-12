@@ -14,13 +14,15 @@ import cats.effect.testing.scalatest.AsyncIOSpec
 import cats.syntax.all.given
 import org.scalamock.scalatest.AsyncMockFactory
 import org.scalatest.Assertion
-import org.scalatest.freespec.AsyncFreeSpec
+import org.scalatest.GivenWhenThen
+import org.scalatest.flatspec.AsyncFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 
 /** Tests for [[BasicAuthenticationHandlerImpl]]. */
 final class BasicAuthenticationHandlerImplTest
-    extends AsyncFreeSpec
+    extends AsyncFlatSpec
+    with GivenWhenThen
     with AsyncIOSpec
     with Matchers
     with AsyncMockFactory:
@@ -52,26 +54,40 @@ final class BasicAuthenticationHandlerImplTest
       .expects(password, user.hashedPassword.get)
       .returning(returning)
 
-  "authenticate method " - {
-    "should " - {
-      "return user if everything is OK" in stand { service =>
-        val _ = mockGetByEmail(user.some.pure)
-        val _ = mockVerifyPassword(password, true.pure)
-        for result <- service.authenticate(user.email, password)
-        yield result shouldBe user.some
-      }
+  behavior of "authenticate"
 
-      "return None if user with given email doesn't exist" in stand { service =>
-        val _ = mockGetByEmail(None.pure)
-        for result <- service.authenticate(user.email, password)
-        yield result shouldBe None
-      }
+  it should "return user if everything is OK" in stand { service =>
+    for
+      _ = Given("the email and password match a stored user")
+      _ = mockGetByEmail(user.some.pure)
+      _ = mockVerifyPassword(password, true.pure)
+      _ = When("the handler checks the credentials")
+      result <- service.authenticate(user.email, password)
+    yield
+      Then("return user")
+      result shouldBe user.some
+  }
 
-      "return None if password is not valid" in stand { service =>
-        val _ = mockGetByEmail(user.some.pure)
-        val _ = mockVerifyPassword(password, false.pure)
-        for result <- service.authenticate(user.email, password)
-        yield result shouldBe None
-      }
-    }
+  it should "return None if user with given email doesn't exist" in stand {
+    service =>
+      for
+        _ = Given("user with given email doesn't exist")
+        _ = mockGetByEmail(None.pure)
+        _ = When("the handler checks the credentials")
+        result <- service.authenticate(user.email, password)
+      yield
+        Then("return None")
+        result shouldBe None
+  }
+
+  it should "return None if password is not valid" in stand { service =>
+    for
+      _ = Given("password is not valid")
+      _ = mockGetByEmail(user.some.pure)
+      _ = mockVerifyPassword(password, false.pure)
+      _ = When("the handler checks the credentials")
+      result <- service.authenticate(user.email, password)
+    yield
+      Then("return None")
+      result shouldBe None
   }

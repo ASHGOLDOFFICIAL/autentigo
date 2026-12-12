@@ -25,6 +25,7 @@ import tofu.logging.Logging
 import pdi.jwt.JwtAlgorithm
 import pdi.jwt.JwtCirce
 import pdi.jwt.JwtClaim
+import pdi.jwt.JwtHeader
 import pdi.jwt.JwtOptions
 
 import java.security.interfaces.ECPrivateKey
@@ -53,6 +54,8 @@ final class JwtTokenService[F[_]: {Monad, Clock, Logging.Make}](
     with IdTokenService[F]
     with RefreshTokenService[F]:
 
+  import JwtTokenService.TokenType
+
   private val logger = Logging.Make[F].byName(getClass.getName)
 
   // Expiration checks are disable to do them manually
@@ -62,9 +65,7 @@ final class JwtTokenService[F[_]: {Monad, Clock, Logging.Make}](
   override def generateAccessToken(user: User): F[TokenString] =
     Clock[F].realTimeInstant.map { now =>
       val payload = makeAccessTokenPayload(user, now, maxAccessExp)
-      val claim = JwtCirce.encode(payload.asJson, privateKey, algo)
-      // It shouldn't be empty, otherwise it's exceptional situation.
-      TokenString.unsafe(claim)
+      sign(payload, TokenType.Access)
     }
 
   /** Makes [[AccessTokenPayload]] for given values. */
@@ -85,9 +86,7 @@ final class JwtTokenService[F[_]: {Monad, Clock, Logging.Make}](
   override def generateIdToken(user: User): F[TokenString] =
     Clock[F].realTimeInstant.map { now =>
       val payload = makeIdTokenPayload(user, now)
-      val claim = JwtCirce.encode(payload.asJson, privateKey, algo)
-      // It shouldn't be empty, otherwise it's exceptional situation.
-      TokenString.unsafe(claim)
+      sign(payload, TokenType.Id)
     }
 
   /** Makes [[IdTokenPayload]] for given values. */
@@ -106,9 +105,7 @@ final class JwtTokenService[F[_]: {Monad, Clock, Logging.Make}](
   override def generateRefreshToken(user: User): F[TokenString] =
     Clock[F].realTimeInstant.map { now =>
       val payload = makeRefreshTokenPayload(user, now)
-      val claim = JwtCirce.encode(payload.asJson, privateKey, algo)
-      // It shouldn't be empty, otherwise it's exceptional situation.
-      TokenString.unsafe(claim)
+      sign(payload, TokenType.Refresh)
     }
 
   /** Makes [[RefreshTokenPayload]] for given values. */
@@ -120,15 +117,31 @@ final class JwtTokenService[F[_]: {Monad, Clock, Logging.Make}](
     val exp = iat + maxRefreshExp
     RefreshTokenPayload(iss = issuer, sub = user.id, exp = exp, iat = iat)
 
+  private def sign[A: Encoder](payload: A, tokenType: TokenType): TokenString =
+    val header = JwtHeader(algo, tokenType.headerValue)
+    TokenString.unsafe(
+      JwtCirce.encode(header.toJson, payload.asJson.noSpaces, privateKey, algo),
+    )
+
   override def decodeAccessToken(
       token: TokenString,
-  ): F[Option[UserId]] =
-    decodeSubject[AccessTokenPayload](token, maxAccessExp, _.exp, _.sub)
+  ): F[Option[UserId]] = decodeSubject[AccessTokenPayload](
+    token = token,
+    expectedType = TokenType.Access,
+    maxExp = maxAccessExp,
+    getExp = _.exp,
+    getSub = _.sub,
+  )
 
   override def decodeRefreshToken(
       token: TokenString,
-  ): F[Option[UserId]] =
-    decodeSubject[RefreshTokenPayload](token, maxRefreshExp, _.exp, _.sub)
+  ): F[Option[UserId]] = decodeSubject[RefreshTokenPayload](
+    token = token,
+    expectedType = TokenType.Refresh,
+    maxExp = maxRefreshExp,
+    getExp = _.exp,
+    getSub = _.sub,
+  )
 
   /** Decodes given token's subject, checking its expiration against `maxExp`.
    *  @param token token to decode.
@@ -138,12 +151,13 @@ final class JwtTokenService[F[_]: {Monad, Clock, Logging.Make}](
    */
   private def decodeSubject[Payload: Decoder](
       token: TokenString,
+      expectedType: TokenType,
       maxExp: Long,
       getExp: Payload => Long,
       getSub: Payload => UserId,
   ): F[Option[UserId]] = (for
     _ <- OptionT.liftF(logger.debug("Decoding token"))
-    claim <- decodeClaim(token).toOptionT
+    claim <- decodeClaim(token, expectedType).toOptionT
     payload <- decode[Payload](claim.toJson).toOption.toOptionT
     expirationValid <-
       OptionT.liftF(validateExpiration(getExp(payload), maxExp))
@@ -153,9 +167,16 @@ final class JwtTokenService[F[_]: {Monad, Clock, Logging.Make}](
   /** Returns claim if token is successfully decoded.
    *  @param token token.
    */
-  private def decodeClaim(token: TokenString): Option[JwtClaim] = JwtCirce
-    .decode(token, publicKey, Seq(algo), options)
+  private def decodeClaim(
+      token: TokenString,
+      expectedType: TokenType,
+  ): Option[JwtClaim] = JwtCirce
+    .decodeAll(token, publicKey, Seq(algo), options)
     .toOption
+    .collect {
+      case (header, claim, _)
+           if header.typ.contains(expectedType.headerValue) => claim
+    }
 
   /** Validates the expiration claim against the current time.
    *
@@ -171,7 +192,7 @@ final class JwtTokenService[F[_]: {Monad, Clock, Logging.Make}](
    */
   private def validateExpiration(exp: Long, maxExp: Long): F[Boolean] =
     Clock[F].realTimeInstant.map { now =>
-      now.getEpochSecond < exp && exp < maxAllowed(now, maxExp)
+      now.getEpochSecond < exp && exp <= maxAllowed(now, maxExp)
     }
 
   private val maxAccessExp = accessExpiration.toSeconds
@@ -196,6 +217,14 @@ final class JwtTokenService[F[_]: {Monad, Clock, Logging.Make}](
 
 
 object JwtTokenService:
+  /** Allowed token types.
+   *  @param headerValue value to put into `typ` header.
+   */
+  private enum TokenType(val headerValue: String):
+    case Access extends TokenType("at+jwt")
+    case Refresh extends TokenType("autentigo-refresh+jwt")
+    case Id extends TokenType("id_token+jwt")
+
   /** Builds an instance from PEM-encoded EC keys.
    *  @param issuer what to put in `iss`.
    *  @param privateKeyPem PEM-encoded EC private key (PKCS8).
