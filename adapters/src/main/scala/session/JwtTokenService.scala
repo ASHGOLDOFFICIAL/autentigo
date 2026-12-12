@@ -21,9 +21,7 @@ import io.circe.parser.decode
 import io.circe.syntax.given
 import io.circe.Decoder
 import io.circe.Encoder
-import org.typelevel.log4cats.Logger.optionTLogger
-import org.typelevel.log4cats.Logger
-import org.typelevel.log4cats.LoggerFactory
+import tofu.logging.Logging
 import pdi.jwt.JwtAlgorithm
 import pdi.jwt.JwtCirce
 import pdi.jwt.JwtClaim
@@ -45,7 +43,7 @@ import scala.concurrent.duration.FiniteDuration
  *  @param refreshExpiration expiration time for refresh tokens.
  *  @tparam F effect type.
  */
-final class JwtTokenService[F[_]: Monad: Clock: LoggerFactory](
+final class JwtTokenService[F[_]: Monad: Clock: Logging.Make](
     issuer: String,
     privateKey: ECPrivateKey,
     publicKey: ECPublicKey,
@@ -55,7 +53,7 @@ final class JwtTokenService[F[_]: Monad: Clock: LoggerFactory](
     with IdTokenService[F]
     with RefreshTokenService[F]:
 
-  private given Logger[F] = LoggerFactory[F].getLogger
+  private val logger = Logging.Make[F].byName(getClass.getName)
 
   // Expiration checks are disable to do them manually
   private val options = JwtOptions(expiration = false)
@@ -144,7 +142,7 @@ final class JwtTokenService[F[_]: Monad: Clock: LoggerFactory](
       getExp: Payload => Long,
       getSub: Payload => UserId,
   ): F[Option[UserId]] = (for
-    _ <- optionTLogger.info(s"Decoding token: $token")
+    _ <- OptionT.liftF(logger.debug("Decoding token"))
     claim <- decodeClaim(token).toOptionT
     payload <- decode[Payload](claim.toJson).toOption.toOptionT
     expirationValid <-
@@ -208,7 +206,7 @@ object JwtTokenService:
    *  @throws IllegalArgumentException if either PEM can't be parsed as an EC
    *    key.
    */
-  def build[F[_]: Sync: Clock: LoggerFactory](
+  def build[F[_]: Sync: Clock: Logging.Make](
       issuer: String,
       privateKeyPem: PemKey,
       publicKeyPem: PemKey,

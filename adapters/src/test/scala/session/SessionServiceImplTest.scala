@@ -25,8 +25,7 @@ import org.scalamock.scalatest.AsyncMockFactory
 import org.scalatest.Assertion
 import org.scalatest.freespec.AsyncFreeSpec
 import org.scalatest.matchers.should.Matchers
-import org.typelevel.log4cats.LoggerFactory
-import org.typelevel.log4cats.slf4j.Slf4jFactory
+import tofu.logging.Logging
 
 
 /** Tests for [[SessionServiceImpl]]. */
@@ -35,7 +34,7 @@ final class SessionServiceImplTest
     with AsyncIOSpec
     with Matchers
     with AsyncMockFactory:
-  private given LoggerFactory[IO] = Slf4jFactory.create[IO]
+  private given Logging.Make[IO] = Logging.Make.plain[IO]
 
   private val mockRepo = mock[UserRepository[IO]]
   private val mockBasic = mock[BasicAuthenticationHandler[IO]]

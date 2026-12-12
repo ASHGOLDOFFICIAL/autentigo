@@ -6,9 +6,9 @@ excludeLintKeys in Global ++= Set(idePackagePrefix)
 inThisBuild {
   List(
     organization := "org.aulune",
-    scalaVersion := "3.3.6",
+    scalaVersion := scalaCompilerVersion,
     semanticdbEnabled := true,
-    version := "0.1.0-SNAPSHOT",
+    version := projectVersion,
     scalacOptions ++= Seq(
       "-feature",
       "-deprecation",
@@ -50,7 +50,7 @@ lazy val app = (project in file("."))
       "com.github.pureconfig" %% "pureconfig-core" % pureconfigVersion,
       "org.typelevel" %% "cats-core" % catsVersion withSources () withJavadoc (),
       "org.typelevel" %% "cats-effect" % catsEffectVersion withSources () withJavadoc (),
-      "org.typelevel" %% "log4cats-slf4j" % log4catsVersion,
+      "tf.tofu" %% "tofu-logging-layout" % tofuVersion,
     ),
   )
 
@@ -81,6 +81,7 @@ lazy val application = (project in file("application"))
   .dependsOn(errors)
   .settings(
     name := "application",
+    libraryDependencies += "tf.tofu" %% "tofu-logging-derivation" % tofuVersion,
     idePackagePrefix := Some("org.aulune.authentigo.application"),
   )
 
@@ -137,8 +138,9 @@ lazy val adapters = (project in file("adapters"))
       "org.typelevel" %% "cats-core" % catsVersion withSources () withJavadoc (),
       "org.typelevel" %% "cats-effect" % catsEffectVersion withSources () withJavadoc (),
       "org.typelevel" %% "cats-effect-testing-scalatest" % catsEffectTestingVersion % Test,
-      "org.typelevel" %% "log4cats-core"   % log4catsVersion,
-      "org.typelevel" %% "log4cats-slf4j"  % log4catsVersion % Test,
+      "org.slf4j" % "slf4j-api" % slf4jVersion,
+      "tf.tofu" %% "tofu-logging-structured" % tofuVersion,
+      "tf.tofu" %% "tofu-core-ce3" % tofuVersion,
     ),
   )
 
@@ -153,6 +155,9 @@ lazy val api = (project in file("api"))
     ),
   )
 
+
+val projectVersion = "0.1.0-SNAPSHOT"
+val scalaCompilerVersion = "3.3.6"
 
 val angusMailVersion = "2.0.4"
 val argon2Version = "2.12"
@@ -170,13 +175,14 @@ val jmailVersion = "2.2.2"
 val jwtVersion = "11.0.2"
 val liquibaseVersion = "4.29.2"
 val http4sVersion = "0.23.30"
-val log4catsVersion = "2.7.1"
+val tofuVersion = "0.13.7"
 val logbackVersion = "1.5.18"
 val nimbusJoseJwtVersion = "10.4.2"
 val postgresqlVersion = "42.7.7"
 val pureconfigVersion = "0.17.9"
 val scalamockVersion = "7.4.1"
 val scalatestVersion = "3.2.19"
+val slf4jVersion = "2.0.17"
 val tapirVersion = "1.11.40"
 val testcontainersVersion = "0.44.1"
 

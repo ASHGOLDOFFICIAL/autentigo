@@ -16,10 +16,7 @@ import cats.MonadThrow
 import cats.data.EitherT
 import cats.syntax.all.given
 import org.aulune.commons.errors.ErrorResponse
-import org.typelevel.log4cats.Logger.eitherTLogger
-import org.typelevel.log4cats.syntax.given
-import org.typelevel.log4cats.Logger
-import org.typelevel.log4cats.LoggerFactory
+import tofu.logging.Logging
 
 
 /** [[SessionService]] implementation.
@@ -33,7 +30,7 @@ import org.typelevel.log4cats.LoggerFactory
  *    tokens.
  *  @tparam F effect type.
  */
-final class SessionServiceImpl[F[_]: MonadThrow: LoggerFactory](
+final class SessionServiceImpl[F[_]: MonadThrow: Logging.Make](
     repo: UserRepository[F],
     basicAuthHandler: BasicAuthenticationHandler[F],
     accessTokenService: AccessTokenService[F],
@@ -41,14 +38,22 @@ final class SessionServiceImpl[F[_]: MonadThrow: LoggerFactory](
     refreshTokenService: RefreshTokenService[F],
 ) extends SessionService[F]:
 
-  private given Logger[F] = LoggerFactory[F].getLogger
+  private val logger = Logging.Make[F].byName(getClass.getName)
 
   override def createSession(
       request: CreateSessionRequest,
   ): F[Either[ErrorResponse, Session]] = (for
-    _ <- eitherTLogger.info(s"Session creation request: $request")
+    _ <- EitherT.liftF(
+      logger.info(
+        "Session creation requested",
+        LogFields.request(request),
+      ),
+    )
     user <- delegateLogin(request)
-    _ <- eitherTLogger.info(s"Successful login for $request")
+    _ <- EitherT.liftF(
+      logger
+        .info("Login succeeded", LogFields.userId(user.id)),
+    )
     session <- EitherT.right(makeSessionForUser(user))
   yield session).value.handleErrorWith(handleInternal)
 
@@ -72,7 +77,10 @@ final class SessionServiceImpl[F[_]: MonadThrow: LoggerFactory](
       accessToken <- accessTokenService.generateAccessToken(user)
       idToken <- idTokenService.generateIdToken(user)
       refreshToken <- refreshTokenService.generateRefreshToken(user)
-      _ <- info"Made session for user: $user."
+      _ <- logger.info(
+        "Session created",
+        LogFields.userId(user.id),
+      )
     yield Session(
       accessToken = accessToken,
       idToken = idToken,
@@ -93,16 +101,18 @@ final class SessionServiceImpl[F[_]: MonadThrow: LoggerFactory](
             Email(email),
             SessionServiceErrorResponses.InvalidCredentials,
           )
-          .leftSemiflatTap(_ => warn"Login with invalid email: $request.")
+          .leftSemiflatTap(_ =>
+            logger.warn("Login rejected for invalid email format"),
+          )
         user <- EitherT
           .fromOptionF(
             basicAuthHandler.authenticate(email, password),
             SessionServiceErrorResponses.InvalidCredentials,
           )
-          .leftSemiflatTap(_ => warn"Basic authentication failed: $request.")
+          .leftSemiflatTap(_ => logger.warn("Basic authentication failed"))
       yield user
 
   /** Logs any error and returns internal error response. */
   private def handleInternal[A](e: Throwable) =
-    for _ <- Logger[F].error(e)("Uncaught exception.")
+    for _ <- logger.errorCause("Uncaught exception", e)
     yield Internal.asLeft[A]

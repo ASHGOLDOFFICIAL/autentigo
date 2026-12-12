@@ -25,10 +25,7 @@ import cats.data.EitherT
 import cats.effect.std.UUIDGen
 import cats.syntax.all.given
 import org.aulune.commons.errors.ErrorResponse
-import org.typelevel.log4cats.Logger.eitherTLogger
-import org.typelevel.log4cats.syntax.given
-import org.typelevel.log4cats.Logger
-import org.typelevel.log4cats.LoggerFactory
+import tofu.logging.Logging
 
 
 /** [[UserService]] implementation.
@@ -40,7 +37,7 @@ import org.typelevel.log4cats.LoggerFactory
  *  @param emailSender sends password-reset codes to users.
  *  @tparam F effect type.
  */
-final class UserServiceImpl[F[_]: MonadThrow: UUIDGen: LoggerFactory](
+final class UserServiceImpl[F[_]: MonadThrow: UUIDGen: Logging.Make](
     repo: UserRepository[F],
     hasher: PasswordHasher[F],
     accessTokenService: AccessTokenService[F],
@@ -48,12 +45,15 @@ final class UserServiceImpl[F[_]: MonadThrow: UUIDGen: LoggerFactory](
     emailSender: EmailSender[F],
 ) extends UserService[F]:
 
-  private given Logger[F] = LoggerFactory[F].getLogger
+  private val logger = Logging.Make[F].byName(getClass.getName)
 
   override def createUser(
       request: CreateUserRequest,
   ): F[Either[ErrorResponse, UserInfo]] = (for
-    _ <- eitherTLogger.info(s"User creation request: $request")
+    _ <- EitherT.liftF(
+      logger
+        .info("User creation requested", LogFields.request(request)),
+    )
     id <- EitherT.right(UUIDGen[F].randomUUID.map(UserId.apply))
     totpSecret <- EitherT.right[ErrorResponse](codeService.generateSecret)
     user <- EitherT.fromEither[F](buildUser(id, totpSecret, request))
@@ -71,14 +71,19 @@ final class UserServiceImpl[F[_]: MonadThrow: UUIDGen: LoggerFactory](
       case Left(UserConstraint.UniqueId) =>
         UserServiceErrorResponses.AlreadyRegistered.asLeft
     })
-    _ <- eitherTLogger.info(s"Created user: $persisted.")
+    _ <- EitherT.liftF(
+      logger.info(
+        "User created",
+        LogFields.userId(persisted.id),
+      ),
+    )
   yield toUserInfo(persisted)).value.handleErrorWith(handleInternal)
 
   override def getUser(
       id: String,
       accessToken: String,
   ): F[Either[ErrorResponse, UserInfo]] = (for
-    _ <- eitherTLogger.info(s"Get user request for: $id.")
+    _ <- EitherT.liftF(logger.info("User lookup requested"))
     userId <-
       EitherT.fromOption(UserId(id), UserServiceErrorResponses.InvalidUserId)
     token <- EitherT.fromOption(TokenString(accessToken), Unauthenticated)
@@ -100,7 +105,10 @@ final class UserServiceImpl[F[_]: MonadThrow: UUIDGen: LoggerFactory](
   override def requestPasswordReset(
       request: RequestPasswordResetRequest,
   ): F[Either[ErrorResponse, Unit]] = (for
-    _ <- eitherTLogger.info(s"Password reset requested for: ${request.email}")
+    _ <- EitherT.liftF(
+      logger
+        .info("Password reset requested", LogFields.request(request)),
+    )
     maybeUser <- EitherT.right[ErrorResponse](Email(request.email) match
       case Some(email) => repo.getByEmail(email)
       case None        => None.pure[F])
@@ -112,8 +120,12 @@ final class UserServiceImpl[F[_]: MonadThrow: UUIDGen: LoggerFactory](
   override def confirmPasswordReset(
       request: ConfirmPasswordResetRequest,
   ): F[Either[ErrorResponse, Unit]] = (for
-    _ <-
-      eitherTLogger.info(s"Password reset confirmation for: ${request.email}")
+    _ <- EitherT.liftF(
+      logger.info(
+        "Password reset confirmation requested",
+        LogFields.request(request),
+      ),
+    )
     email <- EitherT.fromOption(
       Email(request.email),
       UserServiceErrorResponses.InvalidPasswordReset,
@@ -147,7 +159,12 @@ final class UserServiceImpl[F[_]: MonadThrow: UUIDGen: LoggerFactory](
       (),
       UserServiceErrorResponses.InvalidPasswordReset,
     )
-    _ <- eitherTLogger.info(s"Password reset completed for user: ${user.id}")
+    _ <- EitherT.liftF(
+      logger.info(
+        "Password reset completed",
+        LogFields.userId(user.id),
+      ),
+    )
   yield ()).value.handleErrorWith(handleInternal)
 
   /** Generates a reset code for `user` and emails it to them. */
@@ -184,5 +201,5 @@ final class UserServiceImpl[F[_]: MonadThrow: UUIDGen: LoggerFactory](
 
   /** Logs any error and returns internal error response. */
   private def handleInternal[A](e: Throwable) =
-    for _ <- Logger[F].error(e)("Uncaught exception.")
+    for _ <- logger.errorCause("Uncaught exception", e)
     yield Internal.asLeft[A]
