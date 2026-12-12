@@ -23,7 +23,7 @@ import scala.jdk.DurationConverters.*
  *  @param codeExpiration width of each time window a code is valid for.
  *  @tparam F effect type.
  */
-final class TotpVerificationCodeService[F[_]: Sync: Clock](
+final class TotpVerificationCodeService[F[_]: {Sync, Clock}](
     codeExpiration: FiniteDuration,
 ) extends VerificationCodeService[F]:
 

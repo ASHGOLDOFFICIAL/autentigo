@@ -12,6 +12,7 @@ inThisBuild {
     scalacOptions ++= Seq(
       "-feature",
       "-deprecation",
+      "-source:future-migration",
       "-unchecked",
       "-Wnonunit-statement",
       "-Werror",
@@ -157,7 +158,7 @@ lazy val api = (project in file("api"))
 
 
 val projectVersion = "0.1.0-SNAPSHOT"
-val scalaCompilerVersion = "3.3.6"
+val scalaCompilerVersion = "3.9.0"
 
 val angusMailVersion = "2.0.4"
 val argon2Version = "2.12"

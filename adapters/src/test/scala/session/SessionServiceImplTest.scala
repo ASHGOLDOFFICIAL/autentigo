@@ -80,26 +80,26 @@ final class SessionServiceImplTest
   )
 
   private def mockAuthenticate(returning: IO[Option[User]]) =
-    (mockBasic.authenticate _)
+    mockBasic.authenticate
       .expects(user.email, password)
       .returning(returning)
 
   private def mockGenerateAccessToken(returning: IO[TokenString]) =
-    (mockAccess.generateAccessToken _).expects(user).returning(returning)
+    mockAccess.generateAccessToken.expects(user).returning(returning)
 
   private def mockGenerateIdToken(returning: IO[TokenString]) =
-    (mockId.generateIdToken _).expects(user).returning(returning)
+    mockId.generateIdToken.expects(user).returning(returning)
 
   private def mockGenerateRefreshToken(returning: IO[TokenString]) =
-    (mockRefresh.generateRefreshToken _).expects(user).returning(returning)
+    mockRefresh.generateRefreshToken.expects(user).returning(returning)
 
   private def mockDecodeRefreshToken(returning: IO[Option[UserId]]) =
-    (mockRefresh.decodeRefreshToken _)
+    mockRefresh.decodeRefreshToken
       .expects(refreshToken)
       .returning(returning)
 
   private def mockGet(returning: IO[Option[User]]) =
-    (mockRepo.get _).expects(userId).returning(returning)
+    mockRepo.get.expects(userId).returning(returning)
 
   "createSession method with basic authentication " - {
     "should " - {

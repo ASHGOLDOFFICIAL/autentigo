@@ -30,7 +30,7 @@ import tofu.logging.Logging
  *    tokens.
  *  @tparam F effect type.
  */
-final class SessionServiceImpl[F[_]: MonadThrow: Logging.Make](
+final class SessionServiceImpl[F[_]: {MonadThrow, Logging.Make}](
     repo: UserRepository[F],
     basicAuthHandler: BasicAuthenticationHandler[F],
     accessTokenService: AccessTokenService[F],
