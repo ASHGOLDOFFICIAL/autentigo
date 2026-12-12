@@ -7,6 +7,7 @@ import domain.token.TotpSecret
 import domain.user.Email
 import domain.user.User
 import domain.user.UserId
+import cats.data.NonEmptySet
 import cats.effect.IO
 import cats.effect.testing.scalatest.AsyncIOSpec
 import org.scalatest.GivenWhenThen
@@ -15,12 +16,14 @@ import org.scalatest.matchers.should.Matchers
 import pdi.jwt.JwtAlgorithm
 import pdi.jwt.JwtCirce
 import tofu.logging.Logging
+
 import java.security.KeyPairGenerator
 import java.security.interfaces.ECPrivateKey
 import java.security.interfaces.ECPublicKey
 import java.security.spec.ECGenParameterSpec
 import scala.concurrent.duration.*
 import scala.util.chaining.scalaUtilChainingOps
+import scala.collection.immutable.SortedSet
 
 
 final class JwtTokenServiceTest
@@ -38,8 +41,8 @@ final class JwtTokenServiceTest
 
   private val service = new JwtTokenService[IO](
     issuer = "issuer",
-    accessAudiences = Set("api", "internal"),
-    idAudiences = Set("web"),
+    accessAudiences = NonEmptySet.fromSetUnsafe(SortedSet("api", "internal")),
+    idAudiences = NonEmptySet.one("web"),
     privateKey = keys.getPrivate.asInstanceOf[ECPrivateKey],
     publicKey = keys.getPublic.asInstanceOf[ECPublicKey],
     accessExpiration = 5.minutes,
