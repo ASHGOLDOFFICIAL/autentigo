@@ -20,6 +20,7 @@ import java.security.interfaces.ECPrivateKey
 import java.security.interfaces.ECPublicKey
 import java.security.spec.ECGenParameterSpec
 import scala.concurrent.duration.*
+import scala.util.chaining.scalaUtilChainingOps
 
 
 final class JwtTokenServiceTest
@@ -29,17 +30,23 @@ final class JwtTokenServiceTest
     with Matchers:
   private given Logging.Make[IO] = Logging.Make.plain[IO]
 
-  val generator = KeyPairGenerator.getInstance("EC")
-  generator.initialize(new ECGenParameterSpec("secp256r1"))
-  val keys = generator.generateKeyPair()
-  val service = new JwtTokenService[IO](
-    "issuer",
-    keys.getPrivate.asInstanceOf[ECPrivateKey],
-    keys.getPublic.asInstanceOf[ECPublicKey],
-    5.minutes,
-    5.minutes,
+  private val generator = KeyPairGenerator
+    .getInstance("EC")
+    .tap(_.initialize(new ECGenParameterSpec("secp256r1")))
+
+  private val keys = generator.generateKeyPair()
+
+  private val service = new JwtTokenService[IO](
+    issuer = "issuer",
+    accessAudiences = Set("api", "internal"),
+    idAudiences = Set("web"),
+    privateKey = keys.getPrivate.asInstanceOf[ECPrivateKey],
+    publicKey = keys.getPublic.asInstanceOf[ECPublicKey],
+    accessExpiration = 5.minutes,
+    refreshExpiration = 5.minutes,
   )
-  val user = User.unsafe(
+
+  private val user = User.unsafe(
     UserId.unsafe("00000000-0000-0000-0000-000000000001"),
     Email.unsafe("user@example.com"),
     None,
@@ -57,8 +64,9 @@ final class JwtTokenServiceTest
         JwtCirce.decodeAll(token, keys.getPublic, Seq(JwtAlgorithm.ES256)),
       )
     yield
-      Then("the verified header identifies the ID token")
-      decoded._1.typ shouldBe Some("id_token+jwt")
+      Then("the verified header and audiences identify the ID token")
+      (decoded._1.typ, decoded._2.audience) shouldBe
+        (Some("id_token+jwt"), Some(Set("web")))
   }
 
   behavior of "access token validation"

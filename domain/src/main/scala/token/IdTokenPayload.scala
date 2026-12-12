@@ -10,8 +10,7 @@ import user.UserId
  *
  *  @param iss Issuer Identifier, should be HTTPS URI of our backend.
  *  @param sub Subject Identifier, should be user's unique ID.
- *  @param aud audience that this ID Token is intended for. Right now should be
- *    set to our frontend.
+ *  @param aud audiences that this ID Token is intended for.
  *  @param exp expiration time on or after which the ID Token should be
  *    considered invalid.
  *  @param iat time at which the JWT was issued.
@@ -22,7 +21,7 @@ import user.UserId
 final case class IdTokenPayload(
     iss: String,
     sub: UserId,
-    aud: String,
+    aud: Set[String],
     exp: Long,
     iat: Long,
     email: Email,

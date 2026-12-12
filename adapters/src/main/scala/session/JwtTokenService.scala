@@ -46,6 +46,8 @@ import scala.concurrent.duration.FiniteDuration
  */
 final class JwtTokenService[F[_]: {Monad, Clock, Logging.Make}](
     issuer: String,
+    accessAudiences: Set[String],
+    idAudiences: Set[String],
     privateKey: ECPrivateKey,
     publicKey: ECPublicKey,
     accessExpiration: FiniteDuration,
@@ -79,6 +81,7 @@ final class JwtTokenService[F[_]: {Monad, Clock, Logging.Make}](
     AccessTokenPayload(
       iss = issuer,
       sub = user.id,
+      aud = accessAudiences,
       exp = exp,
       iat = iat,
     )
@@ -96,7 +99,7 @@ final class JwtTokenService[F[_]: {Monad, Clock, Logging.Make}](
     IdTokenPayload(
       iss = issuer,
       sub = user.id,
-      aud = "?", // TODO: fix
+      aud = idAudiences,
       exp = exp,
       iat = iat,
       email = user.email,
@@ -211,6 +214,9 @@ final class JwtTokenService[F[_]: {Monad, Clock, Logging.Make}](
   private given Encoder[RefreshTokenPayload] = Encoder.derived
   private given Decoder[RefreshTokenPayload] = Decoder.derived
 
+  private given Decoder[Set[String]] = Decoder.instance { cursor =>
+    cursor.as[String].map(Set(_)).orElse(cursor.as[Set[String]])
+  }
   private given Decoder[UserId] = Decoder.decodeUUID.map(UserId.apply)
   private given Encoder[UserId] = Encoder.encodeUUID.contramap(identity)
   private given Encoder[Email] = Encoder.encodeString.contramap(identity)
@@ -237,6 +243,8 @@ object JwtTokenService:
    */
   def build[F[_]: {Sync, Clock, Logging.Make}](
       issuer: String,
+      accessAudiences: Set[String],
+      idAudiences: Set[String],
       privateKeyPem: PemKey,
       publicKeyPem: PemKey,
       accessExpiration: FiniteDuration,
@@ -250,10 +258,12 @@ object JwtTokenService:
     val privateKey = keyPair.toECPrivateKey
     val publicKey = keyPair.toECPublicKey
     new JwtTokenService[F](
-      issuer,
-      privateKey,
-      publicKey,
-      accessExpiration,
-      refreshExpiration,
+      issuer = issuer,
+      accessAudiences = accessAudiences,
+      idAudiences = idAudiences,
+      privateKey = privateKey,
+      publicKey = publicKey,
+      accessExpiration = accessExpiration,
+      refreshExpiration = refreshExpiration,
     )
   }

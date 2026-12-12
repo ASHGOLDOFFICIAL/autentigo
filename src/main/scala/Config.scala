@@ -45,6 +45,8 @@ object Config:
      */
     final case class Jwt(
         issuer: String,
+        accessAudiences: Set[String],
+        idAudiences: Set[String],
         privateKeyPem: PemKey,
         publicKeyPem: PemKey,
         accessExpiration: FiniteDuration,
@@ -93,3 +95,7 @@ object Config:
 
   given ConfigReader[PemKey] =
     ConfigReader.fromString(str => Right(PemKey(str)))
+
+  given ConfigReader[Set[String]] = ConfigReader.fromString { value =>
+    Right(value.split(',').iterator.map(_.trim).filter(_.nonEmpty).toSet)
+  }

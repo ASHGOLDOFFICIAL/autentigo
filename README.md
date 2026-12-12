@@ -28,6 +28,8 @@ Environment variables (see `src/main/resources/reference.conf`):
 | `POSTGRES_USER`       | PostgreSQL user.                                      |
 | `POSTGRES_PASSWORD`   | PostgreSQL password.                                  |
 | `JWT_ISSUER`          | Value used in JWT `iss` claims.                       |
+| `JWT_ACCESS_AUDIENCES` | Comma-separated audience strings for access tokens. |
+| `JWT_ID_AUDIENCES` | Comma-separated audience strings for ID tokens. |
 | `JWT_PRIVATE_KEY_PEM` | PEM-encoded EC private key (PKCS8) used to sign JWTs. |
 | `JWT_PUBLIC_KEY_PEM`  | PEM-encoded EC public key (SPKI), verifies JWTs.      |
 | `SMTP_HOST`           | SMTP server host for outgoing password-reset emails.  |
