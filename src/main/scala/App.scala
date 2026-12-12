@@ -61,6 +61,8 @@ object App extends IOApp.Simple:
       basicHandler = new BasicAuthenticationHandlerImpl[IO](userRepo, hasher)
       tokenServ <- JwtTokenService.build[IO](
         issuer = config.services.jwt.issuer,
+        accessAudiences = config.services.jwt.accessAudiences,
+        idAudiences = config.services.jwt.idAudiences,
         privateKeyPem = config.services.jwt.privateKeyPem,
         publicKeyPem = config.services.jwt.publicKeyPem,
         accessExpiration = config.services.jwt.accessExpiration,

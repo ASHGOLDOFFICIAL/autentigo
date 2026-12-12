@@ -15,6 +15,7 @@ import user.UserId
 final case class AccessTokenPayload(
     iss: String,
     sub: UserId,
+    aud: Set[String],
     exp: Long,
     iat: Long,
 )
