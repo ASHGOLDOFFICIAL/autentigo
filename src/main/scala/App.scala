@@ -95,7 +95,7 @@ object App extends IOApp.Simple:
       _ <- makeServer[IO](endpoints).use(_ => IO.never)
     yield ()
 
-  private def makeServer[F[_]: Async: Network](
+  private def makeServer[F[_]: {Async, Network}](
       endpoints: List[ServerEndpoint[Any, F]],
   ): Resource[F, server.Server] = EmberServerBuilder
     .default[F]

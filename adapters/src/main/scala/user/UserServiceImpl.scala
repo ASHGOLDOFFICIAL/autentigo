@@ -37,7 +37,7 @@ import tofu.logging.Logging
  *  @param emailSender sends password-reset codes to users.
  *  @tparam F effect type.
  */
-final class UserServiceImpl[F[_]: MonadThrow: UUIDGen: Logging.Make](
+final class UserServiceImpl[F[_]: {MonadThrow, UUIDGen, Logging.Make}](
     repo: UserRepository[F],
     hasher: PasswordHasher[F],
     accessTokenService: AccessTokenService[F],

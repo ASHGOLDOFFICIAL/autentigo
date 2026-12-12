@@ -93,24 +93,24 @@ final class UserServiceImplTest
     (() => mockCodeService.generateSecret).expects().returning(returning)
 
   private def mockHashPassword(returning: IO[String]) =
-    (mockHasher.hashPassword _).expects(password).returning(returning)
+    mockHasher.hashPassword.expects(password).returning(returning)
 
   private def mockPersist(returning: IO[Either[UserConstraint, User]]) =
-    (mockRepo.persist _).expects(persistedUser).returning(returning)
+    mockRepo.persist.expects(persistedUser).returning(returning)
 
   private def mockGet(returning: IO[Option[User]]) =
-    (mockRepo.get _).expects(userId).returning(returning)
+    mockRepo.get.expects(userId).returning(returning)
 
   private def mockGetByEmail(returning: IO[Option[User]]) =
-    (mockRepo.getByEmail _).expects(email).returning(returning)
+    mockRepo.getByEmail.expects(email).returning(returning)
 
   private def mockDecodeAccessToken(returning: IO[Option[UserId]]) =
-    (mockAccess.decodeAccessToken _).expects(accessToken).returning(returning)
+    mockAccess.decodeAccessToken.expects(accessToken).returning(returning)
 
   private def mockGenerateCode(returning: IO[VerificationCode]) =
-    (mockCodeService.generateCode _).expects(totpSecret).returning(returning)
+    mockCodeService.generateCode.expects(totpSecret).returning(returning)
 
-  private def mockSendEmail(returning: IO[Unit]) = (mockEmailSender.send _)
+  private def mockSendEmail(returning: IO[Unit]) = mockEmailSender.send
     .expects(
       user.email,
       PasswordResetEmail.Subject,
@@ -119,12 +119,12 @@ final class UserServiceImplTest
     .returning(returning)
 
   private def mockVerifyCode(returning: IO[Boolean]) =
-    (mockCodeService.verifyCode _)
+    mockCodeService.verifyCode
       .expects(totpSecret, resetCode)
       .returning(returning)
 
   private def mockUpdatePassword(returning: IO[Boolean]) =
-    (mockRepo.updatePassword _)
+    mockRepo.updatePassword
       .expects(userId, hashed, newTotpSecret, totpSecret)
       .returning(returning)
 

@@ -43,7 +43,7 @@ import scala.concurrent.duration.FiniteDuration
  *  @param refreshExpiration expiration time for refresh tokens.
  *  @tparam F effect type.
  */
-final class JwtTokenService[F[_]: Monad: Clock: Logging.Make](
+final class JwtTokenService[F[_]: {Monad, Clock, Logging.Make}](
     issuer: String,
     privateKey: ECPrivateKey,
     publicKey: ECPublicKey,
@@ -206,7 +206,7 @@ object JwtTokenService:
    *  @throws IllegalArgumentException if either PEM can't be parsed as an EC
    *    key.
    */
-  def build[F[_]: Sync: Clock: Logging.Make](
+  def build[F[_]: {Sync, Clock, Logging.Make}](
       issuer: String,
       privateKeyPem: PemKey,
       publicKeyPem: PemKey,

@@ -46,9 +46,9 @@ final class BasicAuthenticationHandlerImplTest
   private val password = "password"
 
   private def mockGetByEmail(returning: IO[Option[User]]) =
-    (mockRepo.getByEmail _).expects(user.email).returning(returning)
+    mockRepo.getByEmail.expects(user.email).returning(returning)
   private def mockVerifyPassword(password: String, returning: IO[Boolean]) =
-    (mockHasher.verifyPassword _)
+    mockHasher.verifyPassword
       .expects(password, user.hashedPassword.get)
       .returning(returning)
 

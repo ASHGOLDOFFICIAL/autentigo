@@ -23,9 +23,7 @@ import scala.util.Failure
 object ErrorResponseCodecs:
   given Decoder[ErrorResponse] = Decoder.decodeString
     .emapTry(_ => Failure(new UnsupportedOperationException()))
-  given (using
-      config: Configuration,
-  ): Encoder[ErrorResponse] = deriveConfiguredEncoder
+  given Configuration => Encoder[ErrorResponse] = deriveConfiguredEncoder
 
   private given Decoder[ErrorStatus] = Decoder.decodeString
     .emapTry(_ => Failure(new UnsupportedOperationException()))
@@ -33,15 +31,11 @@ object ErrorResponseCodecs:
 
   private given Decoder[ErrorDetails] = Decoder.decodeString
     .emapTry(_ => Failure(new UnsupportedOperationException()))
-  private given (using
-      config: Configuration,
-  ): Encoder[ErrorDetails] = deriveConfiguredEncoder
+  private given Configuration => Encoder[ErrorDetails] = deriveConfiguredEncoder
 
   private given Decoder[ErrorInfo] = Decoder.decodeString
     .emapTry(_ => Failure(new UnsupportedOperationException()))
-  private given (using
-      config: Configuration,
-  ): Encoder[ErrorInfo] = deriveConfiguredEncoder
+  private given Configuration => Encoder[ErrorInfo] = deriveConfiguredEncoder
 
   private given Decoder[ErrorReason] = Decoder.decodeString
     .emapTry(_ => Failure(new UnsupportedOperationException()))
