@@ -24,8 +24,7 @@ import org.http4s.ember.server.EmberServerBuilder
 import org.http4s.server.Router
 import org.http4s.HttpRoutes
 import org.http4s.server
-import org.typelevel.log4cats.LoggerFactory
-import org.typelevel.log4cats.slf4j.Slf4jFactory
+import tofu.logging.Logging
 import pureconfig.ConfigSource
 import sttp.apispec.openapi.Server
 import sttp.apispec.openapi.circe.yaml.RichOpenAPI
@@ -38,7 +37,7 @@ import sttp.tapir.swagger.SwaggerUI
 
 /** Main class. */
 object App extends IOApp.Simple:
-  private given loggerFactory: LoggerFactory[IO] = Slf4jFactory.create[IO]
+  private given Logging.Make[IO] = Logging.Make.plain[IO]
 
   private val config = ConfigSource.defaultReference.loadOrThrow[Config]
   private val transactor = Transactor.fromDriverManager[IO](

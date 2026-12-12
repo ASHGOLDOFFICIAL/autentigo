@@ -13,21 +13,32 @@
     flake-utils.lib.eachDefaultSystem (system:
       let
         pkgs = import nixpkgs { inherit system; };
+        jdk = pkgs.temurin-bin-21;
       in {
         devShells.default = pkgs.mkShell {
           packages = with pkgs; [
-            just
-            libargon2
-            openssl
-            podman
+            jdk
+            (sbt.override { jre = jdk; })
+            scala-cli
+            metals
+            scalafmt
+
+            protobuf
+            grpcurl
+            buf
+
             podman-compose
-            sbt
-            temurin-bin-21
+            pkg-config
+            curl
+            jq
+            git
+            just
+            just
           ];
 
-          shellHook = ''
-            export LD_LIBRARY_PATH="${pkgs.libargon2}/lib''${LD_LIBRARY_PATH:+:}$LD_LIBRARY_PATH"
+          JAVA_HOME = "${jdk}";
 
+          shellHook = ''
             podman_sock="''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/podman/podman.sock"
             if [ -S "$podman_sock" ]; then
               export DOCKER_HOST="unix://$podman_sock"
