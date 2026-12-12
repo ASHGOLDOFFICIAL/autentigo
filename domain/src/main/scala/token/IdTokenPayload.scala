@@ -5,6 +5,8 @@ package token
 import user.Email
 import user.UserId
 
+import cats.data.NonEmptySet
+
 
 /** ID token payload.
  *
@@ -21,7 +23,7 @@ import user.UserId
 final case class IdTokenPayload(
     iss: String,
     sub: UserId,
-    aud: Set[String],
+    aud: NonEmptySet[String],
     exp: Long,
     iat: Long,
     email: Email,

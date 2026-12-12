@@ -10,8 +10,8 @@ import domain.token.TokenString
 import domain.user.Email
 import domain.user.User
 import domain.user.UserId
-
 import cats.Monad
+import cats.data.NonEmptySet
 import cats.data.OptionT
 import cats.effect.Clock
 import cats.effect.Sync
@@ -46,8 +46,8 @@ import scala.concurrent.duration.FiniteDuration
  */
 final class JwtTokenService[F[_]: {Monad, Clock, Logging.Make}](
     issuer: String,
-    accessAudiences: Set[String],
-    idAudiences: Set[String],
+    accessAudiences: NonEmptySet[String],
+    idAudiences: NonEmptySet[String],
     privateKey: ECPrivateKey,
     publicKey: ECPublicKey,
     accessExpiration: FiniteDuration,
@@ -132,6 +132,8 @@ final class JwtTokenService[F[_]: {Monad, Clock, Logging.Make}](
     token = token,
     expectedType = TokenType.Access,
     maxExp = maxAccessExp,
+    getIss = _.iss,
+    getIat = _.iat,
     getExp = _.exp,
     getSub = _.sub,
   )
@@ -142,6 +144,8 @@ final class JwtTokenService[F[_]: {Monad, Clock, Logging.Make}](
     token = token,
     expectedType = TokenType.Refresh,
     maxExp = maxRefreshExp,
+    getIss = _.iss,
+    getIat = _.iat,
     getExp = _.exp,
     getSub = _.sub,
   )
@@ -156,15 +160,23 @@ final class JwtTokenService[F[_]: {Monad, Clock, Logging.Make}](
       token: TokenString,
       expectedType: TokenType,
       maxExp: Long,
+      getIss: Payload => String,
+      getIat: Payload => Long,
       getExp: Payload => Long,
       getSub: Payload => UserId,
   ): F[Option[UserId]] = (for
     _ <- OptionT.liftF(logger.debug("Decoding token"))
     claim <- decodeClaim(token, expectedType).toOptionT
     payload <- decode[Payload](claim.toJson).toOption.toOptionT
-    expirationValid <-
-      OptionT.liftF(validateExpiration(getExp(payload), maxExp))
-    id <- OptionT.when(expirationValid)(getSub(payload))
+    valid <- OptionT.liftF(
+      validateToken(
+        issuer = getIss(payload),
+        issuedAt = getIat(payload),
+        expiration = getExp(payload),
+        maxExp = maxExp,
+      ),
+    )
+    id <- OptionT.when(valid)(getSub(payload))
   yield id).value
 
   /** Returns claim if token is successfully decoded.
@@ -181,7 +193,8 @@ final class JwtTokenService[F[_]: {Monad, Clock, Logging.Make}](
            if header.typ.contains(expectedType.headerValue) => claim
     }
 
-  /** Validates the expiration claim against the current time.
+  /** Validates the issuer and original lifetime claims against configuration
+   *  and current time.
    *
    *  A token is considered valid if:
    *    - its expiration timestamp is after the current time (i.e. not expired),
@@ -189,14 +202,25 @@ final class JwtTokenService[F[_]: {Monad, Clock, Logging.Make}](
    *    - its expiration timestamp is not too far in the future, based on given
    *      `maxExp`.
    *
-   *  @param exp token `exp` claim.
+   *  @param issuer token `iss` claim.
+   *  @param issuedAt token `iat` claim.
+   *  @param expiration token `exp` claim.
    *  @param maxExp maximum allowed time-to-live for this kind of token.
    *  @return `true` if the token is valid, `false` otherwise.
    */
-  private def validateExpiration(exp: Long, maxExp: Long): F[Boolean] =
-    Clock[F].realTimeInstant.map { now =>
-      now.getEpochSecond < exp && exp <= maxAllowed(now, maxExp)
-    }
+  private def validateToken(
+      issuer: String,
+      issuedAt: Long,
+      expiration: Long,
+      maxExp: Long,
+  ): F[Boolean] = Clock[F].realTimeInstant.map { now =>
+    issuer == this.issuer &&
+    issuedAt <= now.getEpochSecond &&
+    expiration > issuedAt &&
+    BigInt(expiration) - BigInt(issuedAt) <= BigInt(maxExp) &&
+    now.getEpochSecond < expiration &&
+    expiration <= maxAllowed(now, maxExp)
+  }
 
   private val maxAccessExp = accessExpiration.toSeconds
   private val maxRefreshExp = refreshExpiration.toSeconds
@@ -214,8 +238,18 @@ final class JwtTokenService[F[_]: {Monad, Clock, Logging.Make}](
   private given Encoder[RefreshTokenPayload] = Encoder.derived
   private given Decoder[RefreshTokenPayload] = Decoder.derived
 
-  private given Decoder[Set[String]] = Decoder.instance { cursor =>
-    cursor.as[String].map(Set(_)).orElse(cursor.as[Set[String]])
+  private given Decoder[NonEmptySet[String]] = Decoder.instance { cursor =>
+    val audiences = cursor.value.asString match
+      case Some(audience) => Right(List(audience))
+      case None           => cursor.as[List[String]]
+
+    audiences.flatMap { values =>
+      NonEmptySet
+        .fromSet(scala.collection.immutable.SortedSet.from(values))
+        .toRight(
+          io.circe.DecodingFailure("aud must not be empty", cursor.history),
+        )
+    }
   }
   private given Decoder[UserId] = Decoder.decodeUUID.map(UserId.apply)
   private given Encoder[UserId] = Encoder.encodeUUID.contramap(identity)
@@ -243,8 +277,8 @@ object JwtTokenService:
    */
   def build[F[_]: {Sync, Clock, Logging.Make}](
       issuer: String,
-      accessAudiences: Set[String],
-      idAudiences: Set[String],
+      accessAudiences: NonEmptySet[String],
+      idAudiences: NonEmptySet[String],
       privateKeyPem: PemKey,
       publicKeyPem: PemKey,
       accessExpiration: FiniteDuration,

@@ -4,11 +4,14 @@ package org.aulune.authentigo
 import adapters.PemKey
 import domain.user.Email
 
+import cats.syntax.either.given
 import com.comcast.ip4s.Host
 import com.comcast.ip4s.Port
+import cats.data.NonEmptySet
 import pureconfig.ConfigReader
 import pureconfig.error.ExceptionThrown
 
+import scala.collection.immutable.SortedSet
 import scala.concurrent.duration.FiniteDuration
 
 
@@ -45,8 +48,8 @@ object Config:
      */
     final case class Jwt(
         issuer: String,
-        accessAudiences: Set[String],
-        idAudiences: Set[String],
+        accessAudiences: NonEmptySet[String],
+        idAudiences: NonEmptySet[String],
         privateKeyPem: PemKey,
         publicKeyPem: PemKey,
         accessExpiration: FiniteDuration,
@@ -96,6 +99,19 @@ object Config:
   given ConfigReader[PemKey] =
     ConfigReader.fromString(str => Right(PemKey(str)))
 
-  given ConfigReader[Set[String]] = ConfigReader.fromString { value =>
-    Right(value.split(',').iterator.map(_.trim).filter(_.nonEmpty).toSet)
+  given ConfigReader[SortedSet[String]] = ConfigReader.fromString { value =>
+    SortedSet
+      .from(value.split(',').iterator.map(_.trim).filter(_.nonEmpty))
+      .asRight
+  }
+
+  given [A] => (reader: ConfigReader[SortedSet[A]])
+    => ConfigReader[NonEmptySet[A]] = reader.emap { values =>
+    NonEmptySet
+      .fromSet(values)
+      .toRight(
+        ExceptionThrown(
+          new IllegalArgumentException("Expected at least one value"),
+        ),
+      )
   }
